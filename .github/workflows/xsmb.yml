@@ -1,0 +1,39 @@
+name: Mo hinh XSMB
+
+on:
+  schedule:
+    - cron: "40 12 * * *"   # 19:40 giờ VN
+    - cron: "30 14 * * *"   # 21:30 giờ VN
+    - cron: "15 16 * * *"   # 23:15 giờ VN
+    - cron: "0 0 * * *"     # 07:00 giờ VN (chạy bù)
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: xsmb
+  cancel-in-progress: false
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Cài thư viện
+        run: |
+          pip install numpy scikit-learn
+          pip install torch --index-url https://download.pytorch.org/whl/cpu
+      - name: Chạy mô hình
+        run: python run.py
+      - name: Lưu kết quả
+        run: |
+          git config user.name "xsmb-bot"
+          git config user.email "xsmb-bot@users.noreply.github.com"
+          git add state docs
+          git diff --cached --quiet || git commit -m "Cập nhật mô hình $(date -u +%F)"
+          git push
