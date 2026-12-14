@@ -30,6 +30,8 @@ jobs:
           pip install torch --index-url https://download.pytorch.org/whl/cpu
       - name: Chạy mô hình
         run: python run.py
+      - name: Xuất kết quả gần đây (cho tác vụ Claude chốt số)
+        run: python -c "import run,csv; rows=run.load_rows(); w=csv.writer(open('docs/ketqua.csv','w',newline='')); [w.writerow([r['date']]+r['db']+r['g1']+r['g2']+r['g3']+r['g4']+r['g5']+r['g6']+r['g7']) for r in rows[-400:]]"
       - name: Lưu kết quả
         run: |
           git config user.name "xsmb-bot"
