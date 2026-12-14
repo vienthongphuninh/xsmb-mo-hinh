@@ -1,5 +1,5 @@
 """Chạy mô hình XSMB miễn phí trên GitHub Actions.
-1. Tải kết quả XSMB (bộ dữ liệu công khai khiemdoan/vietnam-lottery-xsmb-analysis).
+1. Tải kết quả XSMB (bộ dữ liệu công khai khiemdoan/vietnam-lottery-xsmb-analysis + tab KQ_tudong của Sheet "Về Đích").
 2. Chạy đúng các script Random Forest và LSTM cũ của trang Sổ Kết Quả (không sửa).
 3. Tính các cột của Cầu 4 giống trang (2 con đầu, chống lặp 5 kỳ, ngẫu nhiên đối chứng)
    và ghi ra docs/models.json để Apps Script trong Google Sheet đọc.
@@ -16,19 +16,33 @@ ST = os.path.join(ROOT, "state"); OUT = os.path.join(ROOT, "docs")
 for d in (KQ, LS, ST, OUT): os.makedirs(d, exist_ok=True)
 
 
+SHEET_URL = ("https://docs.google.com/spreadsheets/d/17bmlxyBYSpb6SMvMRdR8AHwFamiyIS-rYiTNly7vhig"
+             "/export?format=csv&gid=286909367")   # tab KQ_tudong của Sheet "Về Đích" (có ngay tối hôm quay)
+LEN = [5] * 10 + [4] * 10 + [3] * 3 + [2] * 4
+
+
+def _get(url):
+    try:
+        return urllib.request.urlopen(url, timeout=60).read().decode("utf-8")
+    except Exception as e:
+        print("không đọc được", url, e, flush=True)
+        return ""
+
+
 def load_rows():
     src = os.environ.get("XSMB_CSV")
-    raw = open(src, encoding="utf-8").read() if src else urllib.request.urlopen(DATA_URL, timeout=60).read().decode("utf-8")
-    rows = list(csv.reader(io.StringIO(raw)))
-    head, out = rows[0], []
-    for r in rows[1:]:
-        if len(r) != 28 or not r[0] or r[0] < FROM: continue
-        v = r[1:]
-        if any(x.strip() == "" for x in v): continue
-        out.append({"date": r[0], "db": [v[0]], "g1": [v[1]], "g2": v[2:4], "g3": v[4:10],
-                    "g4": v[10:14], "g5": v[14:20], "g6": v[20:23], "g7": v[23:27]})
-    out.sort(key=lambda x: x["date"])
-    return out
+    texts = [open(src, encoding="utf-8").read() if src else _get(DATA_URL)]
+    if not src: texts.append(_get(SHEET_URL))           # Sheet ghi đè/bổ sung kỳ mới nhất
+    M = {}
+    for raw in texts:
+        for r in csv.reader(io.StringIO(raw)):
+            if len(r) < 28 or len(r[0]) != 10 or r[0][4] != "-" or r[0] < FROM: continue
+            v = [x.strip() for x in r[1:28]]
+            if not all(x.isdigit() for x in v): continue
+            v = [x.zfill(LEN[k]) for k, x in enumerate(v)]
+            M[r[0]] = {"date": r[0], "db": [v[0]], "g1": [v[1]], "g2": v[2:4], "g3": v[4:10],
+                       "g4": v[10:14], "g5": v[14:20], "g6": v[20:23], "g7": v[23:27]}
+    return [M[d] for d in sorted(M)]
 
 
 def run(script, *args):
